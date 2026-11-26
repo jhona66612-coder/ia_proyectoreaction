@@ -20,6 +20,7 @@
    <p class="setup-hint" id="rules-hint">Trampas que absorben cargas y ventajas que añaden una. Se activan una sola vez.</p>
    <p class="setup-hint" id="size-hint">48 casillas. Formato vertical cómodo para jugar con una mano.</p>
    <button class="primary full" id="new-game">Empezar partida <span aria-hidden="true">↗</span></button>
+   <p class="setup-error" id="setup-error" role="alert" hidden></p>
    <a class="secondary full resume" href="/play" target="tacticreaction-game" id="resume" hidden>Continuar partida guardada ↗</a>
    <p class="fine">El juego abre su propia vista. Si tu navegador bloquea la nueva pestaña, continuará aquí.</p>
   </section>
@@ -44,7 +45,7 @@
  <header class="play-top"><a href="/" aria-label="Volver a configurar" class="play-back">‹</a><div><strong>TACTIC<span class="mint">REACTION</span></strong><small id="game-format">Preparando arena…</small></div><button class="subtle" id="menu-open" aria-label="Abrir controles">☰</button></header>
  <div id="players" class="compact-players"></div>
  <div class="turn-line"><h1 id="arena-title">Preparando partida…</h1><span id="move-number">JUGADA 1</span></div>
- <div id="board-viewport"><div id="board-wrap"><div id="column-labels" class="column-labels" aria-hidden="true"></div><div id="board" class="board" role="group" aria-label="Tablero táctico"></div></div></div>
+ <div id="board-viewport"><div id="creation-panel" class="creation-panel" hidden><h2 id="creation-title">Preparando tu partida…</h2><p id="creation-message" role="status"></p><button class="primary" id="retry-start" hidden>Reintentar</button><a class="secondary" id="cancel-start" href="/">Volver a configurar</a></div><div id="board-wrap"><div id="column-labels" class="column-labels" aria-hidden="true"></div><div id="board" class="board" role="group" aria-label="Tablero táctico"></div></div></div>
  <div class="game-bottom"><p id="scroll-hint" hidden>↔ Desliza el tablero para ver las demás casillas ↕</p><p id="turn-help" aria-live="polite">Conectando con tu partida…</p><div class="reaction-status"><span class="status-dot"></span><p id="reaction-caption" role="status">Toca una casilla vacía para empezar.</p><button class="text-button" id="skip-animation" hidden>Omitir</button></div>
  <div id="result-banner" class="result-banner" hidden></div>
  <div class="demo-controls" id="demo-controls" hidden><button class="secondary" id="step">Un turno de IA</button><button class="primary" id="autoplay">Reproducir</button></div>

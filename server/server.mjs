@@ -8,7 +8,7 @@ import {createGame,applyMove,observe,legalMoves,counts,capacity} from '../shared
 import {infer,updateStyle,brier} from '../shared/belief.mjs';
 import {DEFAULT_WEIGHTS} from '../shared/ai.mjs';
 import training from '../results/training.json' with {type:'json'};
-import {read,save,persistent,sessionId} from './storage.mjs';
+import {read,save,persistent,sessionId,checkStorage} from './storage.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const locks=new Set(), jobs=new Map(), rates=new Map();let activeAI=0,activeLab=0;
 const tokenFrom=req=>{const token=req.headers.cookie?.split(';').map(v=>v.trim()).find(v=>v.startsWith('reaction_session='))?.split('=')[1];return /^[a-f0-9]{64}$/.test(token??'')?token:null;};
@@ -43,7 +43,7 @@ export const server=http.createServer(async(req,res)=>{
   let lock=null;
   try {
     const url=new URL(req.url,'http://localhost');
-    if(url.pathname==='/health')return json(res,200,{ok:true,app:'TacticReaction',version:'2.0.0',storage:persistent?'supabase':'memory'});
+    if(url.pathname==='/health')return json(res,200,{ok:true,app:'TacticReaction',version:'2.0.1',storage:persistent?'supabase':'memory'});
     if(!url.pathname.startsWith('/api/')) {
       if(req.method!=='GET'&&req.method!=='HEAD')fail('Método no admitido',405);
       let relative=['/','/play','/play/'].includes(url.pathname)?'public/index.html':url.pathname.startsWith('/docs/')?'docs/'+url.pathname.slice(6):'public/'+url.pathname.slice(1);
@@ -53,6 +53,7 @@ export const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':types[path.extname(target)]??'application/octet-stream','Cache-Control':'no-cache'});res.end(req.method==='HEAD'?undefined:content);return;
     }
     limit(req);
+    if(req.method==='GET'&&url.pathname==='/api/status')return json(res,200,await checkStorage());
     if(req.method==='POST') {
       const origin=req.headers.origin, expected=process.env.APP_ORIGIN;
       if(origin && (expected?origin!==expected:new URL(origin).host!==req.headers.host))fail('Origen no autorizado',403);
@@ -63,7 +64,7 @@ export const server=http.createServer(async(req,res)=>{
     if(req.method==='POST'&&!token&&url.pathname==='/api/new') {
       token=randomBytes(32).toString('hex');res.setHeader('Set-Cookie',`reaction_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000${process.env.RENDER?' ;Secure':''}`);
     }
-    if(req.method==='GET'&&url.pathname==='/api/session'){const record=await read(token);return json(res,200,record?view(record):{game:null,persistence:persistent?'Supabase':'Memoria local'});}
+    if(req.method==='GET'&&url.pathname==='/api/session'){if(!token)await checkStorage();const record=await read(token);return json(res,200,record?view(record):{game:null,persistence:persistent?'Supabase':'Memoria local'});}
     if(!token)fail('Inicia una partida primero',401);
     const id=sessionId(token);
     if(req.method==='GET'&&url.pathname==='/api/lab'){const job=jobs.get(id);return json(res,200,job?{status:job.status,kind:job.kind,progress:job.progress,result:job.result,error:job.error}:{status:'idle'});}
@@ -71,10 +72,13 @@ export const server=http.createServer(async(req,res)=>{
     if(locks.has(id))fail('Hay una jugada en curso',409);locks.add(id);lock=id;
     const data=await body(req);let record=await read(token);
     if(url.pathname==='/api/new') {
+      if(data.creationId!==undefined&&!/^[a-f0-9-]{36}$/.test(data.creationId))fail('Identificador de creación inválido');
+      // Retrying an uncertain response must not reset an already-created game.
+      if(data.creationId&&record?.creationId===data.creationId)return json(res,200,view(record));
       const mode=['human-ai','human-human','ai-ai'].includes(data.mode)?data.mode:'human-ai',rows=Number(data.rows??data.size??8),cols=Number(data.cols??data.size??6);
       const difficulty=['explorer','tactical','expert'].includes(data.difficulty)?data.difficulty:'tactical';
       const rules=data.rules??'tactical';
-      record={game:createGame({rows,cols,seed:randomInt(1,2147483647),mode,difficulty,rules}),revision:(record?.revision??0)+1,styles:{1:[.5,.5],2:[.5,.5]},history:[],weights:record?.weights??training.weights??DEFAULT_WEIGHTS,stats:{nodes:0,prunes:0,explosions:0,brierSum:0,reveals:0,aiTimes:[]}};
+      record={creationId:data.creationId??null,game:createGame({rows,cols,seed:randomInt(1,2147483647),mode,difficulty,rules}),revision:(record?.revision??0)+1,styles:{1:[.5,.5],2:[.5,.5]},history:[],weights:record?.weights??training.weights??DEFAULT_WEIGHTS,stats:{nodes:0,prunes:0,explosions:0,brierSum:0,reveals:0,aiTimes:[]}};
       await save(token,record);return json(res,200,view(record));
     }
     if(!record)fail('Tu partida no está disponible. Crea una nueva.',404);
@@ -106,7 +110,7 @@ export const server=http.createServer(async(req,res)=>{
     const analysis=isAI?await ai(record.game,{weights:record.weights,style:record.styles?.[record.game.turn]??[.5,.5]}):null;
     const animation=execute(record,analysis?.index??data.index,analysis);
     await save(token,record);return json(res,200,{...view(record),...animation});
-  }catch(e){const status=e.status??(/Almacenamiento|fetch failed|timeout|aborted/i.test(e.message)?503:400);json(res,status,{error:status===503?'No se pudo guardar o recuperar la partida. Reintenta; tu última jugada guardada se conserva.':e.message});}
+  }catch(e){const status=e.status??(/Almacenamiento|fetch failed|timeout|aborted/i.test(e.message)?503:400);if(e.code==='STORAGE_UNAVAILABLE')console.warn(JSON.stringify({event:'storage_unavailable',upstreamStatus:e.upstreamStatus??'network_or_timeout'}));json(res,status,{error:e.code==='STORAGE_UNAVAILABLE'?e.message:status===503?'No se pudo guardar o recuperar la partida. Reintenta; tu última jugada guardada se conserva.':e.message,...(e.code?{code:e.code}:{})});}
   finally{if(lock)locks.delete(lock);}
 });
 server.listen(Number(process.env.PORT??3000),'0.0.0.0',()=>console.log(`TacticReaction disponible en http://localhost:${process.env.PORT??3000} (${persistent?'Supabase':'memoria local'})`));

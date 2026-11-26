@@ -3,7 +3,9 @@ const base=(process.argv[2]??'http://localhost:3000').replace(/\/$/,'');
 let cookie='';
 async function api(path,data){const r=await fetch(base+'/api/'+path,{method:data?'POST':'GET',headers:{...(data?{'Content-Type':'application/json'}:{}),...(cookie?{Cookie:cookie}:{})},...(data?{body:JSON.stringify(data)}:{})});if(r.headers.has('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];const body=await r.json();assert.equal(r.status,200,body.error);return body;}
 for(const path of ['/play','/animation.js','/mobile.css','/docs/guia-uso.pdf','/docs/guia-agentes.pdf'])assert.equal((await fetch(base+path)).status,200,path);
-const health=await(await fetch(base+'/health')).json();assert.equal(health.version,'2.0.0');
+const health=await(await fetch(base+'/health')).json();assert.equal(health.version,'2.0.1');
+assert.equal((await api('status')).available,true);
+const defaultGame=await api('new',{});assert.equal(defaultGame.game.rules,'tactical');assert.equal(defaultGame.game.cells.length,48);assert(defaultGame.game.cells.every(c=>c.event===null));
 let result=await api('new',{rows:8,cols:6,rules:'classic',mode:'human-human'});assert.equal(result.game.cells.length,48);
 for(const index of [0,1,7,47,0])result=await api('move',{index,revision:result.revision});
 assert.equal(result.game.cells[1].owner,1);assert.equal(result.game.cells[1].charge,2);

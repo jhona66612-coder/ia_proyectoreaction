@@ -41,3 +41,13 @@ El proyecto completo funciona con npm start y sin base externa, usando memoria. 
 ## Alcance de disponibilidad
 
 El plan gratuito puede dormir por inactividad. El arranque y la red no forman parte del presupuesto del algoritmo. Las partidas están guardadas en Supabase; los trabajos temporales del laboratorio pueden perderse en reinicios. La cuota y disponibilidad dependen de ambos proveedores.
+
+## Incidente de creación — 26/11/2026
+
+Supabase devolvió `INACTIVE` para el proyecto del juego, mientras Render seguía sirviendo la aplicación. La creación dependía de leer y guardar en la base, por lo que fallaba aunque la interfaz se pudiera abrir. Se reactivó el proyecto existente y se comprobó `ACTIVE_HEALTHY`, acceso SQL y RLS habilitado. No se cambió el plan ni se recrearon tablas.
+
+La versión 2.0.1 también corrige el inicio: la pestaña visible crea la partida, sin esperar un trabajo en la pestaña anterior que un navegador móvil puede suspender. Se muestran preparación, errores y un botón de reintento. Una clave por intento evita reiniciar la partida si una respuesta se perdió pero el guardado ya terminó. Las ventanas bloqueadas continúan en la misma pestaña y los enlaces externos requieren una confirmación dentro del juego.
+
+`/health` comprueba el proceso; `/api/status` consulta el acceso real al almacenamiento, sin escribir filas. Los errores de guardado usan HTTP 503 y `STORAGE_UNAVAILABLE`; el registro del servidor incluye solo el código del proveedor, nunca credenciales o partidas. La interfaz no anuncia una conexión correcta si la consulta falló. Se verificaron 26 pruebas, incluidas suspensión simulada, recuperación, fallo de escritura, reintentos y conservación de jugadas.
+
+En el plan gratuito Supabase puede volver a pausar un proyecto con poca actividad en siete días. Si ocurre, abre el [proyecto en Supabase](https://supabase.com/dashboard/project/tczgxinjixvyzdvvrons) y usa la restauración del proyecto; espera que esté activo antes de reintentar. Un reinicio de Render no reactiva la base. No hay tareas automáticas para mantenerla despierta ni cambios a un plan de pago. [Disponibilidad documentada por Supabase](https://supabase.com/docs/guides/deployment/going-into-prod#availability).
