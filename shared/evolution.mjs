@@ -25,7 +25,6 @@ export function evolve({seed=7331,generations=4,population=6,onProgress=()=>{}}=
   let pop=[DEFAULT_WEIGHTS,...Array.from({length:population-1},make)],history=[],best=DEFAULT_WEIGHTS,bestFitness=-1;
   function fitness(w,g) {
     let points=0;
-    // Everyone in a generation faces the same paired maps and baseline, on both sides.
     for(let pair=0;pair<2;pair++)for(let side=1;side<=2;side++) {
       const m=playMatch({seed:seed+g*100+pair,weights:w,side,opponent:'baseline',maxMoves:70,budget:5});
       points+=m.winner===side?1:m.winner===0?.5:0;
