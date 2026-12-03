@@ -1,5 +1,6 @@
 import {rng,shuffle,neighbors,capacity,legalMoves,clone,applyMove,distance,counts,TRAP,BONUS} from './engine.mjs';
 import {infer} from './belief.mjs';
+import {TranspositionTable,transpositionKey} from './transposition.mjs';
 export const DEFAULT_WEIGHTS=[7,4,3,2,6];
 export const LEVELS={explorer:{depth:2,budget:180,samples:2},tactical:{depth:3,budget:650,samples:3},expert:{depth:5,budget:1100,samples:3}};
 // A* on a relaxed spatial graph; admissible Manhattan lower bound (all edges cost >=1).
@@ -38,7 +39,7 @@ export function determinize(publicState,belief,random) {
   for(const i of shuffle(unknown.filter(i=>s.cells[i].event===0),random))if(v){s.cells[i].event=BONUS;v--;}
   return s;
 }
-export function chooseMove(perception,{weights=DEFAULT_WEIGHTS,depth,budget,samples,style=[.5,.5],usePruning=true,seed}={}) {
+export function chooseMove(perception,{weights=DEFAULT_WEIGHTS,depth,budget,samples,style=[.5,.5],usePruning=true,useTranspositions=true,tableLimit=12000,seed}={}) {
   if(perception.winner!==null)throw new Error('Partida terminada');
   // Strip hidden fields again at the module boundary to enforce an information firewall.
   const s={...perception,cells:perception.cells.map(c=>({...c,event:c.revealed?c.event:null}))};
@@ -46,6 +47,8 @@ export function chooseMove(perception,{weights=DEFAULT_WEIGHTS,depth,budget,samp
   depth??=level.depth;budget??=level.budget;samples??=level.samples;
   const start=performance.now(),deadline=start+Math.min(1200,budget), player=s.turn, belief=infer(s,style),random=rng(seed??publicSeed(s));
   let nodes=0,prunes=0,prunedBranches=0,completedDepth=0,timeLimited=false;
+  let searchCalls=0,expandedNodes=0,evaluations=0;
+  const memory=useTranspositions?new TranspositionTable(tableLimit):null;
   const legal=legalMoves(s),enemy=s.cells.flatMap((c,i)=>c.owner===3-player?[i]:[]);
   const critical=legal.filter(i=>s.cells[i].owner===player&&s.cells[i].charge===capacity(i,s.rows,s.cols));
   let route={path:[],cost:null,expanded:0};
@@ -58,8 +61,22 @@ export function chooseMove(perception,{weights=DEFAULT_WEIGHTS,depth,budget,samp
   const ordered=state=>legalMoves(state).sort((a,b)=>moveScore(state,b)-moveScore(state,a));
   function check(){if(performance.now()>=deadline)throw new Error('SEARCH_TIMEOUT');}
   function search(state,remaining,alpha,beta) {
-    check();nodes++;
-    if(!remaining||state.winner!==null)return evaluate(state,player,weights,belief);
+    check();searchCalls++;
+    // Only cache subtrees with >=2 plies: near-leaf evaluations cost less than lookup.
+    const key=memory&&remaining>=2&&state.winner===null?transpositionKey(state,remaining):null;
+    if(key!==null) {
+      const cached=memory.probe(key,alpha,beta);
+      if(cached.found)return cached.value;
+      alpha=cached.alpha;beta=cached.beta;
+    }
+    nodes++;
+    if(!remaining||state.winner!==null) {
+      evaluations++;
+      const value=evaluate(state,player,weights,belief);
+      return value;
+    }
+    // Classify against the effective window after probing the table.
+    const alphaStart=alpha,betaStart=beta;expandedNodes++;
     const max=state.turn===player,moves=ordered(state);let best=max?-Infinity:Infinity;
     for(let j=0;j<moves.length;j++) {
       const child=applyMove(state,moves[j],{deadline}).state;
@@ -68,7 +85,11 @@ export function chooseMove(perception,{weights=DEFAULT_WEIGHTS,depth,budget,samp
       if(max)alpha=Math.max(alpha,best);else beta=Math.min(beta,best);
       if(usePruning&&beta<=alpha){prunes++;prunedBranches+=moves.length-j-1;break;}
     }
-    return Number.isFinite(best)?best:0;
+    const value=Number.isFinite(best)?best:0;
+    const flag=!usePruning?'EXACT':value<=alphaStart?'UPPER':value>=betaStart?'LOWER':'EXACT';
+    // An interrupted search throws before here: incomplete values are not saved.
+    if(key!==null)memory.store(key,value,flag);
+    return value;
   }
   const worlds=Array.from({length:samples},()=>determinize(s,belief,random));
   let ranked=ordered(s).map(i=>({index:i,value:moveScore(s,i)}));
@@ -86,5 +107,5 @@ export function chooseMove(perception,{weights=DEFAULT_WEIGHTS,depth,budget,samp
     }catch(e){if(e.message!=='SEARCH_TIMEOUT')throw e;timeLimited=true;break;}
   }
   const move=ranked[0].index, elapsed=performance.now()-start;
-  return {index:move,belief,metrics:{nodes,prunes,prunedBranches,depth:completedDepth,requestedDepth:depth,timeMs:+elapsed.toFixed(2),samples,timeLimited,score:+ranked[0].value.toFixed(3)},route,alternatives:ranked.slice(0,5),weights,explanation:`Seleccioné ${String.fromCharCode(65+move%s.cols)}${Math.floor(move/s.cols)+1}: utilidad estimada ${ranked[0].value.toFixed(1)}, riesgo ${(belief.cells[move].trap*100).toFixed(0)}%. Evalué ${nodes} nodos a profundidad ${completedDepth}; ${prunes} cortes alfa-beta. ${route.path.length?'A* orientó el orden de exploración hacia una celda rival.':'Sin ruta explosiva inmediata.'}`};
+  return {index:move,belief,metrics:{nodes,searchCalls,expandedNodes,evaluations,useTranspositions,cacheHits:memory?.hits??0,cacheReturns:memory?.returns??0,cacheCutoffs:memory?.cutoffs??0,cacheStores:memory?.stores??0,cacheSize:memory?.entries.size??0,cacheCapacity:memory?.limit??0,prunes,prunedBranches,depth:completedDepth,requestedDepth:depth,timeMs:+elapsed.toFixed(2),samples,timeLimited,score:+ranked[0].value.toFixed(3)},route,alternatives:ranked.slice(0,5),weights,explanation:`Seleccioné ${String.fromCharCode(65+move%s.cols)}${Math.floor(move/s.cols)+1}: utilidad estimada ${ranked[0].value.toFixed(1)}, riesgo ${(belief.cells[move].trap*100).toFixed(0)}%. Evalué ${nodes} estados a profundidad ${completedDepth}; ${prunes} cortes alfa-beta. ${memory?`Reutilicé ${memory.returns} resultados de la memoria (${memory.entries.size} entradas).`:'Memoria desactivada.'} ${route.path.length?'A* orientó el orden de exploración hacia una celda rival.':'Sin ruta explosiva inmediata.'}`};
 }

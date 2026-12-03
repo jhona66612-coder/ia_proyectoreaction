@@ -230,3 +230,9 @@ Render, despliegues y verificaciones de salud: https://render.com/docs/deploys y
 
 Node.js, worker threads: https://nodejs.org/api/worker_threads.html
 
+
+## Actualización 2.1: tabla de transposiciones
+
+El decisor incorpora memoria limitada por decisión, opcional en la configuración. Las claves incluyen estado simulado, eventos muestreados, profundidad, turno, contador de jugadas y condición terminal. Los resultados EXACT se reutilizan; los límites LOWER/UPPER ajustan alfa/beta y solo cierran la búsqueda si el intervalo queda vacío. Las búsquedas interrumpidas no almacenan resultados incompletos. Los estados con menos de dos niveles pendientes se calculan directamente, para evitar consultas más caras que su evaluación. La tabla no se comparte entre decisiones, jugadores ni escenarios incompatibles.
+
+La comparación y explicación completas están en [incisos-c-d.md](incisos-c-d.md) y [evidencia-transposiciones.html](evidencia-transposiciones.html). La guía PDF 2.0 describe la base anterior; este apartado documenta la ampliación 2.1.

@@ -90,3 +90,13 @@ docs/         Dos guías en PDF/Markdown y operación
 - [Node.js: worker threads](https://nodejs.org/api/worker_threads.html).
 
 El PDF original del usuario no se publica en el repositorio. La matriz documenta la correspondencia entre sus requisitos y el código entregado.
+
+## Mejora 2.1: memoria del agente decisor
+
+Tabla de transposiciones por decisión (12.000 entradas), claves completas del estado simulado y profundidad exacta, límites EXACT/LOWER/UPPER compatibles con alfa-beta. Se almacenan subárboles con al menos dos niveles para amortizar el costo de consulta. La configuración permite activar o desactivar la memoria; el panel IA muestra reutilizaciones y tamaño.
+
+- [Explicación de los incisos c y d, código y capturas](docs/incisos-c-d.md).
+- [Informe visual en Render](https://ia-proyectoreaction.onrender.com/docs/evidencia-transposiciones.html).
+- [Mediciones reproducibles](results/transpositions.json).
+
+Ejecutar: `npm run compare:memory`; después `node scripts/build-memory-evidence.mjs` para regenerar el informe. La muestra incluida compara seis posiciones a profundidad 5, con cinco repeticiones por variante. Reducción de estados: 12,85 %; reducción de la suma de tiempos medianos: 4,42 %. Una posición fue más lenta; no es una garantía de rendimiento ni de mayor fuerza de juego.

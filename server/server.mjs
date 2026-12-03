@@ -16,7 +16,7 @@ function json(res,status,data){res.writeHead(status,{'Content-Type':'application
 function fail(message,status=400){throw Object.assign(new Error(message),{status});}
 async function body(req){let text='';for await(const chunk of req){text+=chunk;if(text.length>8192)fail('Solicitud demasiado grande',413);}try{return JSON.parse(text||'{}');}catch{fail('JSON inválido');}}
 function limit(req){const ip=(req.headers['x-forwarded-for']??req.socket.remoteAddress).toString().split(',')[0];const now=Date.now();let entry=rates.get(ip);if(!entry||entry.until<now){entry={n:0,until:now+60000};rates.set(ip,entry);}if(++entry.n>180)fail('Demasiadas solicitudes. Espera un minuto.',429);if(rates.size>5000)for(const [k,v]of rates)if(v.until<now)rates.delete(k);}
-function view(record){return {game:observe(record.game,{reveal:record.game.winner!==null}),revision:record.revision,belief:infer(observe(record.game),record.styles?.[record.game.turn]??[.5,.5]),history:record.history,analysis:record.analysis??null,weights:record.weights,persistence:persistent?'Supabase':'Memoria local',stats:record.stats};}
+function view(record){return {game:observe(record.game,{reveal:record.game.winner!==null}),revision:record.revision,belief:infer(observe(record.game),record.styles?.[record.game.turn]??[.5,.5]),history:record.history,analysis:record.analysis??null,weights:record.weights,persistence:persistent?'Supabase':'Memoria local',stats:record.stats,useTranspositions:record.useTranspositions!==false};}
 function execute(record,index,analysis=null) {
   const before=record.game,belief=infer(observe(before),record.styles?.[before.turn]??[.5,.5]),player=before.turn;
   const result=applyMove(before,index,{trace:true,animate:true});
@@ -36,14 +36,14 @@ async function ai(state,options) {
     worker.on('message',m=>{if(m.error)finish(new Error(m.error));else if(m.result)finish(null,m.result);});worker.on('error',e=>finish(e));worker.on('exit',code=>{if(!done)finish(new Error(`El proceso de IA terminó (${code})`));});
   });
 }
-const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.pdf':'application/pdf','.json':'application/json','.md':'text/plain; charset=utf-8','.ico':'image/x-icon'};
+const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.pdf':'application/pdf','.json':'application/json','.md':'text/plain; charset=utf-8','.ico':'image/x-icon','.png':'image/png'};
 export const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   let lock=null;
   try {
     const url=new URL(req.url,'http://localhost');
-    if(url.pathname==='/health')return json(res,200,{ok:true,app:'TacticReaction',version:'2.0.1',storage:persistent?'supabase':'memory'});
+    if(url.pathname==='/health')return json(res,200,{ok:true,app:'TacticReaction',version:'2.1.0',storage:persistent?'supabase':'memory'});
     if(!url.pathname.startsWith('/api/')) {
       if(req.method!=='GET'&&req.method!=='HEAD')fail('Método no admitido',405);
       let relative=['/','/play','/play/'].includes(url.pathname)?'public/index.html':url.pathname.startsWith('/docs/')?'docs/'+url.pathname.slice(6):'public/'+url.pathname.slice(1);
@@ -78,7 +78,8 @@ export const server=http.createServer(async(req,res)=>{
       const mode=['human-ai','human-human','ai-ai'].includes(data.mode)?data.mode:'human-ai',rows=Number(data.rows??data.size??8),cols=Number(data.cols??data.size??6);
       const difficulty=['explorer','tactical','expert'].includes(data.difficulty)?data.difficulty:'tactical';
       const rules=data.rules??'tactical';
-      record={creationId:data.creationId??null,game:createGame({rows,cols,seed:randomInt(1,2147483647),mode,difficulty,rules}),revision:(record?.revision??0)+1,styles:{1:[.5,.5],2:[.5,.5]},history:[],weights:record?.weights??training.weights??DEFAULT_WEIGHTS,stats:{nodes:0,prunes:0,explosions:0,brierSum:0,reveals:0,aiTimes:[]}};
+      if(data.useTranspositions!==undefined&&typeof data.useTranspositions!=='boolean')fail('La opción de memoria debe ser booleana');
+      record={useTranspositions:data.useTranspositions!==false,creationId:data.creationId??null,game:createGame({rows,cols,seed:randomInt(1,2147483647),mode,difficulty,rules}),revision:(record?.revision??0)+1,styles:{1:[.5,.5],2:[.5,.5]},history:[],weights:record?.weights??training.weights??DEFAULT_WEIGHTS,stats:{nodes:0,prunes:0,explosions:0,brierSum:0,reveals:0,aiTimes:[]}};
       await save(token,record);return json(res,200,view(record));
     }
     if(!record)fail('Tu partida no está disponible. Crea una nueva.',404);
@@ -107,7 +108,7 @@ export const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/api/ai'&&!isAI)fail('Es el turno de una persona');
     // Work on a detached copy; failed writes never mutate an in-memory committed record.
     record=structuredClone(record);
-    const analysis=isAI?await ai(record.game,{weights:record.weights,style:record.styles?.[record.game.turn]??[.5,.5]}):null;
+    const analysis=isAI?await ai(record.game,{weights:record.weights,style:record.styles?.[record.game.turn]??[.5,.5],useTranspositions:record.useTranspositions!==false}):null;
     const animation=execute(record,analysis?.index??data.index,analysis);
     await save(token,record);return json(res,200,{...view(record),...animation});
   }catch(e){const status=e.status??(/Almacenamiento|fetch failed|timeout|aborted/i.test(e.message)?503:400);if(e.code==='STORAGE_UNAVAILABLE')console.warn(JSON.stringify({event:'storage_unavailable',upstreamStatus:e.upstreamStatus??'network_or_timeout'}));json(res,status,{error:e.code==='STORAGE_UNAVAILABLE'?e.message:status===503?'No se pudo guardar o recuperar la partida. Reintenta; tu última jugada guardada se conserva.':e.message,...(e.code?{code:e.code}:{})});}

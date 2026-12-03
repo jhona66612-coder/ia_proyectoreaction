@@ -21,5 +21,18 @@ test('HTTP game lifecycle, hidden map, isolation, persistence and input validati
   assert.equal(moved.timeline[0].kind,'place');assert.equal(moved.timeline[0].receipt.before.event,null);
   const rect=await (await send('new',{rows:8,cols:6,rules:'classic',mode:'human-human'})).json();assert.equal(rect.game.cells.length,48);assert.equal(rect.game.rules,'classic');assert(rect.game.cells.every(c=>c.event===0));
   assert.equal((await send('new',{rows:13,cols:6})).status,400);
+  assert.equal((await send('new',{useTranspositions:'false'})).status,400);
+  for(const enabled of [false,true]) {
+    let v=await (await send('new',{rows:4,cols:4,rules:'classic',mode:'ai-ai',useTranspositions:enabled})).json();
+    assert.equal(v.useTranspositions,enabled);
+    v=await (await send('ai',{revision:v.revision})).json();
+    assert.equal(v.analysis.metrics.useTranspositions,enabled);
+    assert.equal(v.analysis.metrics.fallback,undefined);
+    assert.equal(typeof v.analysis.metrics.cacheReturns,'number');
+    assert(enabled?v.analysis.metrics.cacheReturns>0:v.analysis.metrics.cacheReturns===0);
+    const saved=await(await fetch(base+'/api/session',{headers:{Cookie:cookie}})).json();
+    assert.equal(saved.useTranspositions,enabled);
+    assert.equal(saved.analysis.metrics.cacheReturns,v.analysis.metrics.cacheReturns);
+  }
  }finally{child.kill();}
 });
