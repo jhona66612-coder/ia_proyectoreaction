@@ -6,16 +6,12 @@ export const BAYES_NETWORK={
   transition:[[1,0,0],[0,1,0],[0,0,1]],
   observation:[[1,0,0],[0,1,0],[0,0,1]]
 };
-// Bayes update using identity transition and a noiseless categorical observation.
 export function filterCell(prior,event=null) {
   if(event===null)return [...prior];
   const likelihood=BAYES_NETWORK.observation[event],posterior=prior.map((p,i)=>p*likelihood[i]);
   const z=posterior.reduce((a,b)=>a+b,0);
-  // A revelation is authoritative, even when an approximate prior assigned zero mass.
   return z?posterior.map(p=>p/z):likelihood;
 }
-// Static cell identity: transition matrix is I3. Discoveries are noiseless observations.
-// A separate two-state HMM estimates opponent style, never the actual hidden map.
 export function updateStyle(previous=[.5,.5],observation=null) {
   const predicted=[previous[0]*.85+previous[1]*.20,previous[0]*.15+previous[1]*.80];
   const likelihood=observation===null?[1,1]:observation==='cautious'?[.75,.30]:[.25,.70];
