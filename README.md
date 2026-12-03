@@ -11,6 +11,8 @@ Juego táctico para demostrar agentes de inteligencia artificial, basado en la p
 
 Tres modos: humano contra IA, dos jugadores locales y demostración IA contra IA. Once tamaños hasta 10 × 12 (columnas × filas), con formatos verticales para móvil; tres niveles de búsqueda; mapas de riesgo; explicación de decisiones; laboratorio de evaluación y aprendizaje; bitácora descargable; persistencia en Supabase.
 
+Al crear una partida se puede elegir un tablero rectangular, triangular (contorno triangular con casillas cuadradas) o hexagonal (celdas hexagonales). Las casillas fuera del contorno no admiten jugadas ni eventos. Una casilla explota al alcanzar tantas cargas como vecinos jugables tenga: en la cuadrícula hexagonal puede tener hasta seis. En el triángulo algunas puntas pueden tener un único vecino y explotan con una carga; esto forma parte de las reglas de esta variante. La misma geometría se usa en el motor, la IA y la generación de eventos.
+
 La configuración está en `/` y «Empezar partida» abre `/play` en otra pestaña (o en la actual si el navegador bloquea ventanas). La arena usa casillas táctiles de 44–52 px, grupos de bolitas superpuestos que giran y cascadas animadas con viajes y absorción de rivales. Cada paso reproduce recibos públicos del motor; omitir la animación no altera el resultado. El menú ofrece velocidad, riesgo, ruta y sonido; el botón IA abre métricas y bitácora.
 
 Reglas **Táctico** conserva los eventos ocultos de la propuesta; **Clásico** permite aprender sin eventos. El contador `2/4` muestra cargas actuales y umbral de explosión. Esquinas explotan con 2, bordes con 3 e interiores con 4: una carga por vecino ortogonal. Capturar 2 rivales con una carga produce 3 propias.

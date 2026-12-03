@@ -1,4 +1,4 @@
-import {neighbors,TRAP,BONUS} from './engine.mjs';
+import {neighbors,activeCell,TRAP,BONUS} from './engine.mjs';
 export const BAYES_NETWORK={
   nodes:['remainingEvents','adjacentRevealedTrap','cellEvent','revelation'],
   edges:[['remainingEvents','cellEvent'],['adjacentRevealedTrap','cellEvent'],['cellEvent','revelation']],
@@ -23,13 +23,14 @@ export function updateStyle(previous=[.5,.5],observation=null) {
   return unnormalized.map(p=>p/z);
 }
 export function infer(s,style=[.5,.5]) {
-  const unknown=s.cells.flatMap((c,i)=>!c.revealed?[i]:[]);
+  const unknown=s.cells.flatMap((c,i)=>!c.revealed&&activeCell(i,s.rows,s.cols,s.shape)?[i]:[]);
   const trapsLeft=Math.max(0,s.generator.traps-s.cells.filter(c=>c.revealed&&c.event===TRAP).length);
   const bonusLeft=Math.max(0,s.generator.bonuses-s.cells.filter(c=>c.revealed&&c.event===BONUS).length);
-  const candidates=unknown.filter(i=>neighbors(i,s.rows,s.cols).every(j=>!s.cells[j].revealed||s.cells[j].event!==TRAP));
+  const candidates=unknown.filter(i=>neighbors(i,s.rows,s.cols,s.shape).every(j=>!s.cells[j].revealed||s.cells[j].event!==TRAP));
   const pTrap=candidates.length?Math.min(1,trapsLeft/candidates.length):0;
   const allowed=new Set(candidates);
   const cells=s.cells.map((c,i)=>{
+    if(!activeCell(i,s.rows,s.cols,s.shape))return {normal:1,trap:0,bonus:0,known:true};
     if(c.revealed){const p=filterCell([1/3,1/3,1/3],c.event);return {normal:p[0],trap:p[1],bonus:p[2],known:true};}
     const trap=allowed.has(i)?pTrap:0, bonus=Math.min(1-trap,unknown.length?bonusLeft/unknown.length:0);
     return {normal:1-trap-bonus,trap,bonus,known:false};

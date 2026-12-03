@@ -21,3 +21,5 @@
 @media(max-height:620px){#play-view{grid-template-rows:44px 45px 28px minmax(0,1fr) auto;gap:3px}.play-top small{display:none}.game-bottom{padding-bottom:2px}.reaction-status{min-height:38px;padding:5px 8px}.play-actions .subtle{min-height:36px}#turn-help{display:none}.compact-players .player{padding:4px 10px}}
 .no-motion .rotor{animation:none!important}
 @media(prefers-reduced-motion:reduce){.rotor,.absorbing:after,.trap-active:after{animation:none!important}}
+
+.cell.inactive{visibility:hidden;pointer-events:none}.hex-board .cell:not(.inactive){clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border-radius:0}.hex-board .cell.hex-offset{transform:translateX(calc((var(--cell-size) + 4px)/2))}.hex-board{margin-right:calc(var(--cell-size)/2)}.hex-board .cell .charge-label{bottom:7px;right:0;left:0;text-align:center}

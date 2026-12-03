@@ -21,7 +21,7 @@ function execute(record,index,analysis=null) {
   const before=record.game,belief=infer(observe(before),record.styles?.[before.turn]??[.5,.5]),player=before.turn;
   const result=applyMove(before,index,{trace:true,animate:true});
   for(const e of result.events)if(e.kind==='reveal'){record.stats.brierSum+=brier(belief.cells[e.index],e.event);record.stats.reveals++;}
-  record.styles??={1:[.5,.5],2:[.5,.5]};record.styles[3-player]=updateStyle(record.styles[3-player],capacity(index,before.rows,before.cols)<=2?'cautious':'bold');
+  record.styles??={1:[.5,.5],2:[.5,.5]};record.styles[3-player]=updateStyle(record.styles[3-player],capacity(index,before.rows,before.cols,before.shape)<=2?'cautious':'bold');
   record.game=result.state;record.revision++;record.stats.explosions+=result.explosions;
   if(analysis){record.analysis=analysis;record.stats.nodes+=analysis.metrics.nodes;record.stats.prunes+=analysis.metrics.prunes;record.stats.aiTimes.push(analysis.metrics.timeMs);}
   record.history.push({turn:before.moves+1,player,index,events:result.events,explosions:result.explosions,metrics:analysis?.metrics??null});
@@ -46,7 +46,7 @@ export const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/health')return json(res,200,{ok:true,app:'TacticReaction',version:'2.0.0',storage:persistent?'supabase':'memory'});
     if(!url.pathname.startsWith('/api/')) {
       if(req.method!=='GET'&&req.method!=='HEAD')fail('Método no admitido',405);
-      let relative=['/','/play','/play/'].includes(url.pathname)?'public/index.html':url.pathname.startsWith('/docs/')?'docs/'+url.pathname.slice(6):'public/'+url.pathname.slice(1);
+      let relative=url.pathname==='/engine.mjs'?'shared/engine.mjs':['/','/play','/play/'].includes(url.pathname)?'public/index.html':url.pathname.startsWith('/docs/')?'docs/'+url.pathname.slice(6):'public/'+url.pathname.slice(1);
       const target=path.resolve(root,relative);
       if(!target.startsWith(root+path.sep)||relative.includes('..'))fail('No encontrado',404);
       let content;try{content=await readFile(target);}catch{fail('No encontrado',404);}
@@ -74,7 +74,7 @@ export const server=http.createServer(async(req,res)=>{
       const mode=['human-ai','human-human','ai-ai'].includes(data.mode)?data.mode:'human-ai',rows=Number(data.rows??data.size??8),cols=Number(data.cols??data.size??6);
       const difficulty=['explorer','tactical','expert'].includes(data.difficulty)?data.difficulty:'tactical';
       const rules=data.rules??'tactical';
-      record={game:createGame({rows,cols,seed:randomInt(1,2147483647),mode,difficulty,rules}),revision:(record?.revision??0)+1,styles:{1:[.5,.5],2:[.5,.5]},history:[],weights:record?.weights??training.weights??DEFAULT_WEIGHTS,stats:{nodes:0,prunes:0,explosions:0,brierSum:0,reveals:0,aiTimes:[]}};
+      record={game:createGame({rows,cols,seed:randomInt(1,2147483647),mode,difficulty,rules,shape:data.shape??'rectangle'}),revision:(record?.revision??0)+1,styles:{1:[.5,.5],2:[.5,.5]},history:[],weights:record?.weights??training.weights??DEFAULT_WEIGHTS,stats:{nodes:0,prunes:0,explosions:0,brierSum:0,reveals:0,aiTimes:[]}};
       await save(token,record);return json(res,200,view(record));
     }
     if(!record)fail('Tu partida no está disponible. Crea una nueva.',404);
