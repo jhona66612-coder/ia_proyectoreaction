@@ -33,7 +33,6 @@ export function ac3(variables,cols) {
   }
   return {valid:true,revisions};
 }
-// CSP: event slots are variables; positions are domains. MRV + forward checking + LCV.
 export function generateMap(rows,cols,seed) {
   const random=rng(seed), n=rows*cols, k=Math.floor(n*.125), v=Math.floor(n*.125);
   const slots=[...Array(k).fill(TRAP),...Array(v).fill(BONUS)], events=Array(n).fill(0);
@@ -57,7 +56,6 @@ export function generateMap(rows,cols,seed) {
   }
   if(!solve(slots)) throw new Error('No existe mapa válido para esta configuración');
   const before=fairness(events,rows,cols); let cost=before, improvements=0;
-  // Local search over complete, valid assignments; retain only non-worsening swaps.
   for(let step=0;step<600 && cost>0;step++) {
     const a=Math.floor(random()*n),b=Math.floor(random()*n);
     if(events[a]===events[b]) continue;
