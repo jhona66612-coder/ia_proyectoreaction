@@ -19,13 +19,13 @@ try {
   const health=await(await mobile.request.get(base+'/health',{timeout:60000})).json();
   assert.equal(health.version,'2.1.0');
   const status=await(await mobile.request.get(base+'/api/status',{timeout:60000})).json();
-  assert.equal(status.available,true);
+  assert.equal(status.available,true,JSON.stringify(status));
   const setup=await mobile.newPage();setup.on('pageerror',e=>errors.push(e.message));
   await setup.goto(base);
   await setup.locator('#mode').selectOption('ai-ai');
   await setup.locator('#size').selectOption('4x4');
   await setup.locator('#rules').selectOption('classic');
-  await setup.locator('#difficulty').selectOption('expert');
+  await setup.locator('#difficulty').selectOption('tactical');
   assert(await setup.locator('#memory-toggle').isChecked());
   await setup.locator('.setup').screenshot({path:fileURLToPath(new URL('05-configuracion-movil.png',directory))});
   const opened=mobile.waitForEvent('page');await setup.locator('#new-game').click();const game=await opened;

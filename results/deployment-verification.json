@@ -1,0 +1,36 @@
+{
+  "version": "2.1.0",
+  "url": "https://ia-proyectoreaction.onrender.com",
+  "storage": "Supabase",
+  "checkedAt": "2026-12-03T15:45:37.949Z",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "newGame": true,
+  "aiMove": true,
+  "restored": true,
+  "noHorizontalOverflow": true,
+  "consoleErrors": [],
+  "metrics": {
+    "depth": 3,
+    "nodes": 1584,
+    "score": 13.276,
+    "prunes": 224,
+    "timeMs": 285.75,
+    "samples": 3,
+    "cacheHits": 32,
+    "cacheSize": 16,
+    "cacheStores": 16,
+    "evaluations": 1280,
+    "searchCalls": 1616,
+    "timeLimited": false,
+    "cacheCutoffs": 0,
+    "cacheReturns": 32,
+    "cacheCapacity": 12000,
+    "expandedNodes": 304,
+    "prunedBranches": 3088,
+    "requestedDepth": 3,
+    "useTranspositions": true
+  }
+}

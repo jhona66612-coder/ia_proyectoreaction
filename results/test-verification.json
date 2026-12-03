@@ -1,0 +1,11 @@
+{
+  "version": "2.1.0",
+  "command": "npm test",
+  "tests": 31,
+  "passed": 31,
+  "failed": 0,
+  "localDurationMs": 2585.4948,
+  "renderBuildDurationMs": 2660.372892,
+  "renderCodeCommit": "9f13e37713816e1975bb64a85b5be4b2ed7ae7e8",
+  "source": "Observed local TAP output and Render build logs; application logic unchanged by subsequent documentation commits."
+}
